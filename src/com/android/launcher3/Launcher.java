@@ -2189,10 +2189,12 @@ public class Launcher extends StatefulActivity<LauncherState>
             // The widget preview db can result in holding onto over
             // 3MB of memory for caching which isn't necessary.
             SQLiteDatabase.releaseMemory();
-
-            // This clears all widget bitmaps from the widget tray
-            // TODO(hyunyoungs)
+            getViewCache().clear();
+            if (mAppsView != null && !isInState(LauncherState.ALL_APPS)) {
+                mAppsView.getAppsStore().getRecyclerViewPool().clear();
+            }
         }
+        LauncherAppState.INSTANCE.get(this).getIconCache().trimMemory(level);
     }
 
     @Override

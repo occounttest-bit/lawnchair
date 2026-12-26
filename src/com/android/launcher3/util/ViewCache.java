@@ -69,6 +69,11 @@ public class ViewCache {
         }
     }
 
+    /** Drops all cached views to reclaim memory when the activity goes to background. */
+    public void clear() {
+        mCache.clear();
+    }
+
     @VisibleForTesting
     static class CacheEntry {
 

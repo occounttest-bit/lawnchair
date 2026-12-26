@@ -20,16 +20,6 @@ import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.ViewCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
@@ -40,25 +30,22 @@ import androidx.lifecycle.lifecycleScope
 import app.lawnchair.launcher
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
-import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getLensIntent
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getSearchProvider
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getVoiceIntent
-import app.lawnchair.qsb.LawnQsbUi
-import app.lawnchair.qsb.QsbActions
-import app.lawnchair.qsb.QsbIconId
-import app.lawnchair.qsb.buildQsbStyle
+import app.lawnchair.qsb.NativeQsbView
+import app.lawnchair.qsb.ThemingMethod
+import app.lawnchair.qsb.getHotseatQsbCornerRadius
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
-import app.lawnchair.qsb.rememberAllAppsQsbState
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.theme.blur.BlurTokens
 import app.lawnchair.theme.blur.GlassDrawable
 import app.lawnchair.theme.color.tokens.ColorTokens
-import app.lawnchair.ui.theme.LawnchairTheme
-import app.lawnchair.util.ProvideLifecycleState
+import app.lawnchair.util.repeatOnAttached
+import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener
 import com.android.launcher3.Insettable
@@ -76,6 +63,7 @@ import com.android.launcher3.util.Themes
 import com.android.systemui.shared.system.BlurUtils
 import java.util.Locale
 import kotlin.math.max
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
@@ -90,7 +78,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private lateinit var hint: TextView
     private lateinit var input: FallbackSearchInputView
-    private lateinit var qsbShell: ComposeView
+    private lateinit var qsbShell: app.lawnchair.qsb.NativeQsbView
 
     private val qsbMarginTopAdjusting = resources.getDimensionPixelSize(R.dimen.qsb_margin_top_adjusting)
     private val allAppsSearchVerticalOffset = resources.getDimensionPixelSize(R.dimen.all_apps_search_vertical_offset)
@@ -108,10 +96,20 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var isDirectFocus = false
     private var focusedResultTitle = ""
     private var canShowHint = false
-    private var queryEmpty by mutableStateOf(true)
+    private var queryEmpty = true
 
-    private var bgAlphaState by mutableFloatStateOf(1f)
+    private var bgAlphaState = 1f
+    private var focusFadeFraction = 1f
     private val supportBlur = BlurUtils.supportsBlursOnWindows()
+    private var qsbGlassBackground: GlassDrawable? = null
+    private val focusFadeAnimator = ValueAnimator.ofFloat(1f, 1f).apply {
+        duration = 200L
+        interpolator = DecelerateInterpolator()
+        addUpdateListener { va ->
+            focusFadeFraction = va.animatedValue as Float
+            refreshQsbAppearance()
+        }
+    }
     private val bgAlphaAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 300
         interpolator = DecelerateInterpolator()
@@ -127,6 +125,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var paddingAnimator: ValueAnimator? = null
     private var hideSearchBar = false
 
+    private val wallpaperColorListener = object : WallpaperManagerCompat.OnColorsChangedListener {
+        override fun onColorsChanged() {
+            refreshNativeQsb(forceIconRefresh = true)
+        }
+    }
+
     override fun onFinishInflate() {
         super.onFinishInflate()
 
@@ -138,149 +142,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         input = ViewCompat.requireViewById(this, R.id.input)
 
         qsbShell = ViewCompat.requireViewById(this, R.id.qsb_shell)
-
-        qsbShell.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-
-            setContent {
-                var isFocused by remember(input) { mutableStateOf(input.hasFocus()) }
-
-                // Yes, this is a bit hacky, but it's the only way to ensure that
-                // we can check if the input has focus in Compose without wrestling
-                // with multiple global variables or state changes
-                DisposableEffect(input) {
-                    val focusListener = OnGlobalFocusChangeListener { _, _ ->
-                        isFocused = input.hasFocus()
-                    }
-
-                    val observer = input.viewTreeObserver
-                    observer.addOnGlobalFocusChangeListener(focusListener)
-
-                    onDispose {
-                        if (observer.isAlive) {
-                            observer.removeOnGlobalFocusChangeListener(focusListener)
-                        }
-                    }
-                }
-
-                val searchProviderPref by prefs2.hotseatQsbProvider.asState()
-                val searchProvider = remember(searchProviderPref, context) {
-                    getSearchProvider(context, searchProviderPref)
-                }
-                val themedQsb by prefs2.themedHotseatQsb.asState()
-                val shouldShowIcons by prefs2.matchHotseatQsbStyle.asState()
-
-                val supportsLens = searchProvider == Google || searchProvider == PixelSearch
-                val voiceIntent = remember(searchProvider, context) {
-                    getVoiceIntent(searchProvider, context)
-                }
-                val lensIntent = remember(supportsLens, context) {
-                    if (supportsLens) getLensIntent(context) else null
-                }
-
-                val state = rememberAllAppsQsbState(
-                    searchProvider = searchProvider,
-                    themed = themedQsb,
-                    shouldShowIcons = shouldShowIcons,
-                    queryEmpty = queryEmpty,
-                    showMic = voiceIntent != null,
-                    showLens = lensIntent != null,
-                )
-
-                val backgroundColor = if (supportBlur) {
-                    ColorTokens.SearchboxHighlightBlur.resolveColor(context)
-                } else {
-                    ColorTokens.SearchboxHighlight.resolveColor(context)
-                }
-
-                val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
-                )
-                val glassBackground = remember(context) {
-                    BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable
-                }
-
-                // Ignore other theme attributes to preserve existing behavior
-                val style = buildQsbStyle(
-                    context = context,
-                    themed = themedQsb,
-                    backgroundColor = backgroundColor,
-                    // With glass on, the glass background draws the tinted fill.
-                    backgroundAlpha = if (glassBackground != null) 0 else backgroundAlpha,
-                    cornerRadius = 1f,
-                    strokeColor = null,
-                    strokeWidth = 0f,
-                )
-
-                val actions = QsbActions(
-                    onQsbClick = {
-                        if (input.text.isNullOrEmpty()) {
-                            searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
-                        }
-                        input.requestFocus()
-                        postShowKeyboard()
-                    },
-                    onStartIconClick = if (shouldShowIcons) {
-                        {
-                            val launcher = context.launcher
-                            launcher.lifecycleScope.launch {
-                                searchProvider.launch(launcher)
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    onEndIconClick = { id ->
-                        when (id) {
-                            QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
-
-                            QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
-
-                            QsbIconId.CLEAR -> {
-                                input.reset()
-                                searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
-                                updateHint()
-                            }
-
-                            else -> Unit
-                        }
-                    },
-                )
-
-                if (glassBackground != null) {
-                    SideEffect {
-                        glassBackground.setColor(backgroundColor)
-                        glassBackground.cornerRadius = style.cornerRadiusPx
-                        // Fades out while typing, like the flat background did. The fade covers
-                        // the blur, grain and Liquid layers too; the text and icons stay.
-                        glassBackground.setFade(backgroundAlpha / 100f)
-                        qsbShell.background = glassBackground
-                    }
-                }
-
-                LawnchairTheme {
-                    ProvideLifecycleState {
-                        LawnQsbUi(
-                            state = state,
-                            style = style,
-                            actions = actions,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Stop Compose QSB from disappearing
-        // https://stackoverflow.com/questions/72781705/jetpack-compose-view-not-drawing-when-coming-back-to-fragment/77496737#77496737
-        qsbShell.addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {
-                requestLayout()
-                qsbShell.disposeComposition()
-            }
-            override fun onViewDetachedFromWindow(v: View) {
-                qsbShell.disposeComposition()
-            }
-        })
+        setupNativeQsbShell()
 
         // Activate zero search on tap
         @SuppressLint("ClickableViewAccessibility")
@@ -350,7 +212,11 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 if (isEmpty && !input.hasFocus()) {
                     animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
-                queryEmpty = isEmpty
+                if (queryEmpty != isEmpty) {
+                    queryEmpty = isEmpty
+                    refreshNativeQsb()
+                    animateFocusFade()
+                }
             },
         )
 
@@ -586,6 +452,175 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private fun updateBgAlpha() {
         val fraction = bgAlphaAnimator.animatedFraction
         bgAlphaState = Utilities.mapRange(fraction, 0f, bgAlpha)
+        refreshQsbAppearance()
+    }
+
+    private fun setupNativeQsbShell() {
+        val focusListener = OnGlobalFocusChangeListener { _, _ ->
+            animateFocusFade()
+        }
+        qsbShell.addOnAttachStateChangeListener(
+            object : OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    WallpaperManagerCompat.INSTANCE.get(context).addOnChangeListener(wallpaperColorListener)
+                    val observer = input.viewTreeObserver
+                    if (observer.isAlive) {
+                        observer.addOnGlobalFocusChangeListener(focusListener)
+                    }
+                    refreshNativeQsb(forceIconRefresh = true)
+                    animateFocusFade(immediate = true)
+                    requestLayout()
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    WallpaperManagerCompat.INSTANCE.get(context).removeOnChangeListener(wallpaperColorListener)
+                    val observer = input.viewTreeObserver
+                    if (observer.isAlive) {
+                        observer.removeOnGlobalFocusChangeListener(focusListener)
+                    }
+                    qsbGlassBackground?.release()
+                    qsbGlassBackground = null
+                }
+            },
+        )
+
+        refreshNativeQsb(forceIconRefresh = true)
+        animateFocusFade(immediate = true)
+
+        repeatOnAttached {
+            launch {
+                prefs2.hotseatQsbProvider.get().drop(1).collect { refreshNativeQsb(forceIconRefresh = true) }
+            }
+            launch {
+                prefs2.themedHotseatQsb.get().drop(1).collect { refreshNativeQsb(forceIconRefresh = true) }
+            }
+            launch {
+                prefs2.matchHotseatQsbStyle.get().drop(1).collect { refreshNativeQsb(forceIconRefresh = true) }
+            }
+        }
+    }
+
+    private fun animateFocusFade(immediate: Boolean = false) {
+        val target = if (input.hasFocus() || !queryEmpty) 0f else 1f
+        if (immediate) {
+            focusFadeAnimator.cancel()
+            focusFadeFraction = target
+            refreshQsbAppearance()
+            return
+        }
+        focusFadeAnimator.cancel()
+        if (focusFadeFraction != target) {
+            focusFadeAnimator.setFloatValues(focusFadeFraction, target)
+            focusFadeAnimator.start()
+        }
+    }
+
+    private fun refreshNativeQsb(forceIconRefresh: Boolean = false) {
+        if (!::qsbShell.isInitialized) return
+        val searchProviderPref = prefs2.hotseatQsbProvider.firstCached()
+        val searchProvider = getSearchProvider(context, searchProviderPref)
+        val themedQsb = prefs2.themedHotseatQsb.firstCached()
+        val shouldShowIcons = prefs2.matchHotseatQsbStyle.firstCached()
+        val supportsLens = searchProvider == Google || searchProvider == PixelSearch
+        val voiceIntent = getVoiceIntent(searchProvider, context)
+        val lensIntent = if (supportsLens) getLensIntent(context) else null
+
+        val providerIconRes = if (themedQsb) searchProvider.themedIcon else searchProvider.icon
+        val startResId = if (shouldShowIcons) providerIconRes else R.drawable.ic_qsb_search
+        val startIcon = NativeQsbView.IconConfig(
+            resId = startResId,
+            themed = themedQsb || startResId == R.drawable.ic_qsb_search,
+            method = if (shouldShowIcons) searchProvider.themingMethod else ThemingMethod.TINT,
+            contentDescription = context.getString(R.string.label_search),
+            onClick = if (shouldShowIcons) {
+                {
+                    val launcher = context.launcher
+                    launcher.lifecycleScope.launch {
+                        searchProvider.launch(launcher)
+                    }
+                }
+            } else {
+                {
+                    if (input.text.isNullOrEmpty()) {
+                        searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
+                    }
+                    input.requestFocus()
+                    postShowKeyboard()
+                }
+            },
+        )
+        val isGoogleProvider = searchProvider == Google || searchProvider == PixelSearch
+        val micIcon = if (queryEmpty && voiceIntent != null) {
+            NativeQsbView.IconConfig(
+                resId = if (isGoogleProvider) R.drawable.ic_mic_color else R.drawable.ic_mic_flat,
+                themed = themedQsb,
+                method = if (isGoogleProvider) ThemingMethod.THEME_BY_LAYER_ID else ThemingMethod.TINT,
+                contentDescription = context.getString(R.string.label_voice_search),
+                onClick = { runCatching { context.startActivity(voiceIntent) } },
+            )
+        } else {
+            null
+        }
+        val lensIcon = if (queryEmpty && lensIntent != null) {
+            NativeQsbView.IconConfig(
+                resId = R.drawable.ic_lens_color,
+                themed = themedQsb,
+                method = ThemingMethod.THEME_BY_LAYER_ID,
+                contentDescription = context.getString(R.string.label_lens),
+                onClick = { runCatching { context.startActivity(lensIntent) } },
+            )
+        } else {
+            null
+        }
+        val clearIcon = if (!queryEmpty) {
+            NativeQsbView.IconConfig(
+                resId = R.drawable.ic_remove_no_shadow,
+                themed = true,
+                method = ThemingMethod.TINT,
+                contentDescription = context.getString(R.string.search_input_action_clear_results),
+                onClick = {
+                    input.reset()
+                    searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
+                    updateHint()
+                },
+            )
+        } else {
+            null
+        }
+
+        qsbShell.bindActions(
+            clickablePill = false,
+            onPillClick = null,
+            onPillLongClick = null,
+            startIcon = startIcon,
+            micIcon = micIcon,
+            lensIcon = lensIcon,
+            clearIcon = clearIcon,
+            forceIconRefresh = forceIconRefresh,
+        )
+        refreshQsbAppearance()
+    }
+
+    private fun refreshQsbAppearance() {
+        if (!::qsbShell.isInitialized) return
+        val backgroundColor = if (supportBlur) {
+            ColorTokens.SearchboxHighlightBlur.resolveColor(context)
+        } else {
+            ColorTokens.SearchboxHighlight.resolveColor(context)
+        }
+        val cornerRadiusPx = getHotseatQsbCornerRadius(context, 1f)
+        val glass = qsbGlassBackground ?: (BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable)?.also {
+            qsbGlassBackground = it
+        }
+        val fadeFraction = (focusFadeFraction * bgAlphaState).coerceIn(0f, 1f)
+        qsbShell.updateAppearance(
+            backgroundColor = backgroundColor,
+            cornerRadiusPx = cornerRadiusPx,
+            strokeColor = Color.TRANSPARENT,
+            strokeWidthDp = 0f,
+            fadeFraction = fadeFraction,
+            glass = glass,
+        )
     }
 
     override fun onDeviceProfileChanged(dp: DeviceProfile) {

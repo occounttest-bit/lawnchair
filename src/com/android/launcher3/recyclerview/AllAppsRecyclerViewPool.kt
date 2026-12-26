@@ -35,8 +35,8 @@ import com.android.launcher3.util.Executors.VIEW_PREINFLATION_EXECUTOR
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.ActivityContext
 
-const val PREINFLATE_ICONS_ROW_COUNT = 4
-const val EXTRA_ICONS_COUNT = 2
+const val PREINFLATE_ICONS_ROW_COUNT = 1
+const val EXTRA_ICONS_COUNT = 0
 
 /**
  * An [RecycledViewPool] that preinflates app icons ([ViewHolder] of [BubbleTextView]) of all apps
@@ -180,14 +180,9 @@ class AllAppsRecyclerViewPool<T> : RecycledViewPool() where T : Context, T : Act
      * icons.
      */
     fun getPreinflateCount(context: T): Int {
-        var targetPreinflateCount =
-            PREINFLATE_ICONS_ROW_COUNT * context.deviceProfile.numShownAllAppsColumns +
-                EXTRA_ICONS_COUNT
         val grid = ActivityContext.lookupContext<T>(context).deviceProfile
-        targetPreinflateCount += grid.maxAllAppsRowCount * grid.numShownAllAppsColumns
-        if (hasWorkProfile) {
-            targetPreinflateCount *= 2
-        }
+        val rowCount = grid.maxAllAppsRowCount + PREINFLATE_ICONS_ROW_COUNT
+        val targetPreinflateCount = rowCount * grid.numShownAllAppsColumns + EXTRA_ICONS_COUNT
         val existingPreinflateCount = getRecycledViewCount(BaseAllAppsAdapter.VIEW_TYPE_ICON)
         return targetPreinflateCount - existingPreinflateCount
     }

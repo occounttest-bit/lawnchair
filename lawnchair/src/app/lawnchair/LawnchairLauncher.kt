@@ -21,17 +21,15 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.graphics.RectF
-import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Pair
-import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
-import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
+import app.lawnchair.anim.StockAppLaunchAnimator
 import app.lawnchair.blur.canBlurLauncherSurfaces
 import app.lawnchair.blur.isLiveWallpaper
 import app.lawnchair.compat.LawnchairQuickstepCompat
@@ -52,6 +50,7 @@ import app.lawnchair.theme.blur.ContentBackdrop
 import app.lawnchair.theme.blur.HomeBackdrop
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
+import app.lawnchair.ui.popup.toLauncherOptions
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
@@ -59,7 +58,6 @@ import app.lawnchair.views.HomeBackdropView
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
-import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION
@@ -103,6 +101,7 @@ import kotlinx.coroutines.launch
 
 class LawnchairLauncher : QuickstepLauncher() {
     private val defaultOverlay by unsafeLazy { OverlayCallbackImpl(this) }
+    private val stockAppLaunchAnimator by unsafeLazy { StockAppLaunchAnimator(this) }
     private val prefs by unsafeLazy { PreferenceManager.getInstance(this) }
     private val preferenceManager2 by unsafeLazy { PreferenceManager2.getInstance(this) }
     private val insetsController: WindowInsetsControllerCompat by lazy {
@@ -416,7 +415,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     ): OptionsPopupView<T>? where T : Context?, T : ActivityContext? {
         if (activityContext == null) return null
 
-        val isEmpty = WallpaperService.INSTANCE.get(this).getTopWallpapers().isEmpty()
+        val isCarouselEnabled = preferenceManager2.launcherPopupOrder.firstCached()
+            .toLauncherOptions().any { it.identifier == "carousel" && it.isEnabled }
+        val isEmpty = !isCarouselEnabled || WallpaperService.INSTANCE.get(this).getTopWallpapers().isEmpty()
         val layout = if (isEmpty) R.layout.longpress_options_menu else R.layout.wallpaper_options_popup
 
         val popup = activityContext.layoutInflater.inflate(layout, activityContext.dragLayer, false) as OptionsPopupView<T>
@@ -471,48 +472,29 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
+        if (!LawnchairApp.isRecentsEnabled) {
+            return stockAppLaunchAnimator.createLaunchOptions(v)
+        }
         return runCatching {
             super.getActivityLaunchOptions(v, item)
         }.getOrElse {
-            getActivityLaunchOptionsDefault(v)
+            stockAppLaunchAnimator.createLaunchOptions(v)
         }
     }
 
-    private fun getActivityLaunchOptionsDefault(v: View?): ActivityOptionsWrapper {
-        var left = 0
-        var top = 0
-        var width = v!!.measuredWidth
-        var height = v.measuredHeight
-        if (v is BubbleTextView) {
-            // Launch from center of icon, not entire view
-            val icon: Drawable? = v.icon
-            if (icon != null) {
-                val bounds = icon.bounds
-                left = (width - bounds.width()) / 2
-                top = v.paddingTop
-                width = bounds.width()
-                height = bounds.height()
-            }
+    override fun startActivitySafely(v: View?, intent: Intent?, item: ItemInfo?): RunnableList? {
+        val result = super.startActivitySafely(v, intent, item)
+        if (result != null && !LawnchairApp.isRecentsEnabled && !isDestroyed) {
+            stockAppLaunchAnimator.onLaunchStarted(v, item)
         }
-        val options = Utilities.allowBGLaunch(
-            ActivityOptions.makeClipRevealAnimation(
-                v,
-                left,
-                top,
-                width,
-                height,
-            ),
-        )
-        if (Utilities.ATLEAST_T) {
-            options.splashScreenStyle = SplashScreen.SPLASH_SCREEN_STYLE_ICON
-        }
-        options.launchDisplayId = if (v.display != null) v.display.displayId else Display.DEFAULT_DISPLAY
-        val callback = RunnableList()
-        return ActivityOptionsWrapper(options, callback)
+        return result
     }
 
     override fun onResume() {
         super.onResume()
+        if (!LawnchairApp.isRecentsEnabled) {
+            stockAppLaunchAnimator.onLauncherResume()
+        }
         restartIfPending()
         refreshPredictionContainersFromModel()
         // Wallpaper access may have been granted in settings since.
@@ -547,12 +529,20 @@ class LawnchairLauncher : QuickstepLauncher() {
         )
     }
 
+    override fun onStop() {
+        if (!LawnchairApp.isRecentsEnabled) {
+            stockAppLaunchAnimator.onLauncherStop()
+        }
+        super.onStop()
+    }
+
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
         refreshPredictionContainersFromModel()
     }
 
     override fun onDestroy() {
+        stockAppLaunchAnimator.onDestroy()
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()

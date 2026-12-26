@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.first
 
 object LauncherOptionsPopup {
     val DEFAULT_ORDER = listOf(
-        LauncherOptionPopupItem("carousel", true),
+        LauncherOptionPopupItem("carousel", false),
         LauncherOptionPopupItem("lock", false),
         LauncherOptionPopupItem("edit_mode", false),
         LauncherOptionPopupItem("wallpaper", true),
         LauncherOptionPopupItem("widgets", true),
-        LauncherOptionPopupItem("all_apps", true),
+        LauncherOptionPopupItem("all_apps", false),
         LauncherOptionPopupItem("home_settings", true),
         LauncherOptionPopupItem("sys_settings", false),
         LauncherOptionPopupItem("default_page", false),

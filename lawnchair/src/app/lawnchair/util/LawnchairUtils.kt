@@ -31,6 +31,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
@@ -253,20 +254,26 @@ fun getFolderAnimDurationDelta(context: Context): Int {
     return prefs2.folderAnimationSpeed.firstCached(prefs2).durationDelta
 }
 
-/** Apply Lawnchair custom allapps colour to the provided colour */
+/** Resolve Lawnchair custom All Apps color or fall back to [defaultColor]. */
 private fun getAllAppsBaseColor(context: Context, defaultColor: Int): Int {
     val prefs2 = PreferenceManager2.getInstance(context)
     val colorOptions: ColorOption = prefs2.appDrawerBackgroundColor.firstCached()
-    val color = colorOptions.colorPreferenceEntry.lightColor.invoke(context)
-    val baseColor = if (color != 0) color else defaultColor
-    return ColorUtils.setAlphaComponent(baseColor, 255)
+    val customColor = colorOptions.colorPreferenceEntry.lightColor.invoke(context)
+    return if (customColor != 0) customColor else defaultColor
 }
 
 /** Apply Lawnchair custom allapps opacity and colour to the provided colour */
 fun getAllAppsBackgroundColor(context: Context, defaultColor: Int): Int {
     val prefs = PreferenceManager.getInstance(context)
     val userOpacity = prefs.drawerOpacity.get()
-    return ColorUtils.setAlphaComponent(getAllAppsBaseColor(context, defaultColor), (userOpacity * 255).roundToInt())
+    val baseColor = getAllAppsBaseColor(context, defaultColor)
+    val hasCustomColor = baseColor != defaultColor
+    if (!hasCustomColor && userOpacity >= 0.999f) {
+        return defaultColor
+    }
+    val defaultAlpha = if (!hasCustomColor) Color.alpha(defaultColor) else 255
+    val targetAlpha = (userOpacity * defaultAlpha).roundToInt().coerceIn(0, 255)
+    return ColorUtils.setAlphaComponent(baseColor, targetAlpha)
 }
 
 fun Context.checkPackagePermission(packageName: String, permissionName: String): Boolean {
