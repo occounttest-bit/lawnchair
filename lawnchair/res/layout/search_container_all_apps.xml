@@ -21,7 +21,7 @@
     android:clickable="true"
     android:focusable="true">
 
-    <androidx.compose.ui.platform.ComposeView
+    <app.lawnchair.qsb.NativeQsbView
         android:id="@+id/qsb_shell"
         android:layout_width="match_parent"
         android:layout_height="@dimen/search_box_height"

@@ -3,6 +3,9 @@ package app.lawnchair.wallpaper
 import android.app.WallpaperManager
 import android.content.Context
 import app.lawnchair.data.wallpaper.service.WallpaperService
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
+import app.lawnchair.ui.popup.toLauncherOptions
 import app.lawnchair.util.MainThreadInitializedObject
 import app.lawnchair.util.requireSystemService
 import app.lawnchair.wallpaper.WallpaperColorsCompat.Companion.HINT_SUPPORTS_DARK_THEME
@@ -18,7 +21,9 @@ sealed class WallpaperManagerCompat(val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val colorHints: Int get() = wallpaperColors?.colorHints ?: 0
     val wallpaperManager: WallpaperManager = context.requireSystemService()
-    val service = WallpaperService(context)
+    val service: WallpaperService by lazy(LazyThreadSafetyMode.NONE) {
+        WallpaperService.INSTANCE.get(context)
+    }
 
     abstract val wallpaperColors: WallpaperColorsCompat?
 
@@ -33,11 +38,17 @@ sealed class WallpaperManagerCompat(val context: Context) {
     }
 
     protected fun notifyChange() {
-        // Querying/saving wallpapers touches Room, so keep it off the main thread
-        // (notifyChange is invoked from the WallpaperManager color callback on the main looper).
-        scope.launch {
-            if (service.getTopWallpapers().isEmpty()) {
-                service.saveWallpaper(wallpaperManager)
+        val isCarouselEnabled = PreferenceManager2.getInstance(context)
+            .launcherPopupOrder.firstCached()
+            .toLauncherOptions()
+            .any { it.identifier == "carousel" && it.isEnabled }
+        if (isCarouselEnabled) {
+            // Querying/saving wallpapers touches Room, so keep it off the main thread
+            // (notifyChange is invoked from the WallpaperManager color callback on the main looper).
+            scope.launch {
+                if (service.getTopWallpapers().isEmpty()) {
+                    service.saveWallpaper(wallpaperManager)
+                }
             }
         }
 

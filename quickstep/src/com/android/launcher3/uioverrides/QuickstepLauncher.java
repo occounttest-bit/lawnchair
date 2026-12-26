@@ -999,8 +999,10 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         // After the transition to home, enable the high-res thumbnail loader if it wasn't enabled
         // as a part of quickstep, so that high-res thumbnails can load the next time we enter
         // overview
-        RecentsModel.INSTANCE.get(this).getThumbnailCache()
-                .getHighResLoadingState().setVisible(true);
+        if (LawnchairApp.isRecentsEnabled()) {
+            RecentsModel.INSTANCE.get(this).getThumbnailCache()
+                    .getHighResLoadingState().setVisible(true);
+        }
     }
 
     @Override

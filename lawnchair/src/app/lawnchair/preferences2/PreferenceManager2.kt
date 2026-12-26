@@ -632,7 +632,7 @@ class PreferenceManager2 @Inject constructor(
 
     val matchHotseatQsbStyle = preference(
         key = booleanPreferencesKey(name = "use_drawer_search_icon"),
-        defaultValue = false,
+        defaultValue = true,
         onSet = { reloadHelper.recreate() },
     )
 
@@ -784,7 +784,7 @@ class PreferenceManager2 @Inject constructor(
 
     val smartspaceOnboarding = preference(
         key = booleanPreferencesKey("enable_smartspace_onboarding"),
-        defaultValue = true,
+        defaultValue = false,
     )
 
     val smartspaceShowDate = preference(

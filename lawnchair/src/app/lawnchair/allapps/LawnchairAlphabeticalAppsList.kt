@@ -41,7 +41,9 @@ class LawnchairAlphabeticalAppsList<T>(
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val prefs = PreferenceManager.getInstance(context)
 
-    private val viewModel = FolderViewModel(context.applicationContext as Application)
+    private val viewModel by lazy(LazyThreadSafetyMode.NONE) {
+        FolderViewModel(context.applicationContext as Application)
+    }
     private val folderList = mutableListOf<FolderEntry>()
     private val filteredList = mutableListOf<AppInfo>()
     private val pendingKeyUpdates = mutableSetOf<String>()
@@ -57,7 +59,9 @@ class LawnchairAlphabeticalAppsList<T>(
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to initialize hidden apps", t)
         }
-        observeFolders()
+        if (!prefs.drawerList.get()) {
+            observeFolders()
+        }
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
