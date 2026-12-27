@@ -92,8 +92,10 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 folderAnimData.isOpening,
                 launcherDelegate,
             )
-            launcherDelegate.launcher?.depthController?.folderZoom?.let {
-                addWallpaperZoomAnimator(folder.context, animatorSet, folderAnimData.isOpening, it)
+            if (com.android.launcher3.Utilities.ATLEAST_R) {
+                launcherDelegate.launcher?.depthController?.folderZoom?.let {
+                    addWallpaperZoomAnimator(folder.context, animatorSet, folderAnimData.isOpening, it)
+                }
             }
             iconAnimData.forEach { addContentIconAnimators(folder.context, animatorSet, it) }
 

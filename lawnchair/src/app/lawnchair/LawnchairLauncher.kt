@@ -292,7 +292,10 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         reloadIconsIfNeeded()
 
-        AppDatabase.INSTANCE.get(this).checkpointSync()
+        val appContext = applicationContext
+        Executors.MODEL_EXECUTOR.execute {
+            AppDatabase.INSTANCE.get(appContext).checkpointSync()
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -305,6 +308,16 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
 
         super.onNewIntent(intent)
+        if (!LawnchairApp.isRecentsEnabled) {
+            stockAppLaunchAnimator.onLauncherNewIntent()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!LawnchairApp.isRecentsEnabled) {
+            stockAppLaunchAnimator.onLauncherWindowFocusChanged(hasFocus)
+        }
     }
 
     override fun collectStateHandlers(out: MutableList<StateHandler<LauncherState>>) {
@@ -331,6 +344,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     )
 
     fun updateTheme() {
+        stockAppLaunchAnimator.refreshTheme()
         if (themeProvider.colorScheme != colorScheme) {
             recreate()
         } else {
@@ -539,6 +553,11 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
         refreshPredictionContainersFromModel()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        stockAppLaunchAnimator.onTrimMemory(level)
     }
 
     override fun onDestroy() {

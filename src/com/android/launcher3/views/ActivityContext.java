@@ -15,8 +15,6 @@
  */
 package com.android.launcher3.views;
 
-import static android.window.SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR;
-
 import static com.android.launcher3.BuildConfigs.WIDGETS_ENABLED;
 import static com.android.launcher3.LauncherSettings.Animation.DEFAULT_NO_ICON;
 import static com.android.launcher3.Utilities.allowBGLaunch;
@@ -25,6 +23,9 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_APP_LAUNCH_TAP;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
+
+import app.lawnchair.anim.SplashScreenCompat;
+import app.lawnchair.util.LaunchMetadataCache;
 
 import android.app.Activity;
 import android.app.ActivityOptions;
@@ -466,26 +467,34 @@ public interface ActivityContext extends SavedStateRegistryOwner {
             return null;
         }
 
-        boolean isShortcut = (item instanceof WorkspaceItemInfo)
-                && item.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
-                && !((WorkspaceItemInfo) item).isPromise();
+        LaunchMetadataCache.Entry cachedMeta = LaunchMetadataCache.getCached(item);
+        boolean isShortcut = cachedMeta != null
+                ? cachedMeta.isDeepShortcut()
+                : ((item instanceof WorkspaceItemInfo)
+                        && item.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
+                        && !((WorkspaceItemInfo) item).isPromise());
         if (isShortcut && !WIDGETS_ENABLED) {
             return null;
         }
         ActivityOptionsWrapper options = v != null ? getActivityLaunchOptions(v, item)
                 : makeDefaultActivityOptions(item != null && item.animationType == DEFAULT_NO_ICON
-                        ? SPLASH_SCREEN_STYLE_SOLID_COLOR : -1 /* SPLASH_SCREEN_STYLE_UNDEFINED */);
+                        ? SplashScreenCompat.getSolidColorSplashStyle()
+                        : SplashScreenCompat.STYLE_UNDEFINED);
         UserHandle user = item == null ? null : item.user;
         Bundle optsBundle = options.toBundle();
-        // Prepare intent
+        // Prepare intent flags immediately without allocating/logging before launch dispatch.
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (v != null) {
             intent.setSourceBounds(Utilities.getViewBounds(v));
         }
         try {
             if (isShortcut) {
-                String id = ((WorkspaceItemInfo) item).getDeepShortcutId();
-                String packageName = intent.getPackage();
+                String id = cachedMeta != null && cachedMeta.getDeepShortcutId() != null
+                        ? cachedMeta.getDeepShortcutId()
+                        : ((WorkspaceItemInfo) item).getDeepShortcutId();
+                String packageName = cachedMeta != null
+                        ? cachedMeta.getPackageName()
+                        : intent.getPackage();
                 ((Context) this).getSystemService(LauncherApps.class).startShortcut(
                         packageName, id, intent.getSourceBounds(), optsBundle, user);
             } else if (user == null || user.equals(Process.myUserHandle())) {
@@ -495,9 +504,15 @@ public interface ActivityContext extends SavedStateRegistryOwner {
                 context.getSystemService(LauncherApps.class).startMainActivity(
                         intent.getComponent(), user, intent.getSourceBounds(), optsBundle);
             }
+            // Cache metadata and execute analytics/prediction logging strictly after startActivity().
             if (item != null) {
-                InstanceId instanceId = new InstanceIdSequence().newInstanceId();
-                logAppLaunch(getStatsLogManager(), item, instanceId);
+                final ItemInfo launchItem = item;
+                final int resolvedFlags = intent.getFlags();
+                MAIN_EXECUTOR.getHandler().post(() -> {
+                    LaunchMetadataCache.recordLaunch(launchItem, resolvedFlags);
+                    InstanceId instanceId = new InstanceIdSequence().newInstanceId();
+                    logAppLaunch(getStatsLogManager(), launchItem, instanceId);
+                });
             }
             return options.onEndCallback;
         } catch (NullPointerException | ActivityNotFoundException | SecurityException e) {

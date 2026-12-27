@@ -704,12 +704,14 @@ public class IconCache extends BaseIconCache {
         void reapplyItemInfo(ItemInfoWithIcon info);
     }
 
-    /** Releases in-memory icon bitmaps under background or low-memory pressure. */
+    /** Releases in-memory icon bitmaps aggressively under UI hidden, background, or low-memory pressure. */
     public void trimMemory(int level) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
                 || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
                 || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             workerHandler.post(this::clearMemoryCache);
+        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            workerHandler.post(() -> trimMemoryCache(48));
         }
     }
 

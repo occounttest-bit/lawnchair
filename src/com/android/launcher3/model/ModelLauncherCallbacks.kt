@@ -33,6 +33,7 @@ import com.android.launcher3.model.PackageUpdatedTask.OP_UPDATE
 import com.android.launcher3.pm.InstallSessionTracker
 import com.android.launcher3.pm.PackageInstallInfo
 import com.android.launcher3.util.PackageUserKey
+import app.lawnchair.util.LaunchMetadataCache
 import java.util.function.Consumer
 
 /**
@@ -44,10 +45,12 @@ class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>
 
     override fun onPackageAdded(packageName: String, user: UserHandle) {
         FileLog.d(TAG, "onPackageAdded triggered for packageName=$packageName, user=$user")
+        LaunchMetadataCache.invalidatePackage(packageName, user)
         taskExecutor.accept(PackageUpdatedTask(OP_ADD, user, packageName))
     }
 
     override fun onPackageChanged(packageName: String, user: UserHandle) {
+        LaunchMetadataCache.invalidatePackage(packageName, user)
         taskExecutor.accept(PackageUpdatedTask(OP_UPDATE, user, packageName))
     }
 
@@ -61,6 +64,7 @@ class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>
 
     override fun onPackageRemoved(packageName: String, user: UserHandle) {
         FileLog.d(TAG, "onPackageRemoved triggered for packageName=$packageName, user=$user")
+        LaunchMetadataCache.invalidatePackage(packageName, user)
         taskExecutor.accept(PackageUpdatedTask(OP_REMOVE, user, packageName))
     }
 
@@ -69,10 +73,12 @@ class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>
         user: UserHandle,
         replacing: Boolean,
     ) {
+        LaunchMetadataCache.invalidatePackages(packageNames, user)
         taskExecutor.accept(PackageUpdatedTask(OP_UPDATE, user, *packageNames))
     }
 
     override fun onPackagesSuspended(vararg packageNames: String, user: UserHandle) {
+        LaunchMetadataCache.invalidatePackages(packageNames, user)
         taskExecutor.accept(PackageUpdatedTask(OP_SUSPEND, user, *packageNames))
     }
 
@@ -81,12 +87,14 @@ class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>
         user: UserHandle,
         replacing: Boolean,
     ) {
+        LaunchMetadataCache.invalidatePackages(packageNames, user)
         if (!replacing) {
             taskExecutor.accept(PackageUpdatedTask(OP_UNAVAILABLE, user, *packageNames))
         }
     }
 
     override fun onPackagesUnsuspended(vararg packageNames: String, user: UserHandle) {
+        LaunchMetadataCache.invalidatePackages(packageNames, user)
         taskExecutor.accept(PackageUpdatedTask(OP_UNSUSPEND, user, *packageNames))
     }
 
@@ -95,6 +103,7 @@ class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>
         shortcuts: MutableList<ShortcutInfo>,
         user: UserHandle,
     ) {
+        LaunchMetadataCache.invalidatePackage(packageName, user)
         taskExecutor.accept(ShortcutsChangedTask(packageName, shortcuts, user, true))
     }
 

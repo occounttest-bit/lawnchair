@@ -28,6 +28,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lawnchair.anim.AnimationPreset
+import app.lawnchair.anim.PhysicsMode
+import app.lawnchair.anim.PixelAnimationConfigHolder
+import app.lawnchair.anim.PixelAnimationSnapshot
 import app.lawnchair.animation.FolderAnimationSpeed
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
@@ -896,6 +900,268 @@ class PreferenceManager2 @Inject constructor(
         },
     )
 
+    private val defaultAnimSnapshot = AnimationPreset.PIXEL_EXPRESSIVE.toSnapshot()
+
+    val animPresetKey = preference(
+        key = stringPreferencesKey("anim_preset"),
+        defaultValue = defaultAnimSnapshot.presetKey,
+    )
+
+    val showAppLogoOnOpen = preference(
+        key = booleanPreferencesKey("show_app_logo_on_open"),
+        defaultValue = defaultAnimSnapshot.showAppLogoOnOpen,
+    )
+
+    val animIconPressBounce = preference(
+        key = booleanPreferencesKey("anim_icon_press_bounce"),
+        defaultValue = defaultAnimSnapshot.iconPressBounceEnabled,
+    )
+
+    val animWorkspaceZoomDim = preference(
+        key = booleanPreferencesKey("anim_workspace_zoom_dim"),
+        defaultValue = defaultAnimSnapshot.workspaceZoomDimEnabled,
+    )
+
+    val animFolderSpringMorph = preference(
+        key = booleanPreferencesKey("anim_folder_spring_morph"),
+        defaultValue = defaultAnimSnapshot.folderSpringMorphEnabled,
+    )
+
+    val animAllAppsSpringSettle = preference(
+        key = booleanPreferencesKey("anim_all_apps_spring_settle"),
+        defaultValue = defaultAnimSnapshot.allAppsSpringSettleEnabled,
+    )
+
+    val animClosingGhostCard = preference(
+        key = booleanPreferencesKey("anim_closing_ghost_card"),
+        defaultValue = defaultAnimSnapshot.closingGhostCardEnabled,
+    )
+
+    val animOpenPhysicsMode = preference(
+        key = intPreferencesKey("anim_open_mode"),
+        defaultValue = defaultAnimSnapshot.openPhysicsMode,
+    )
+
+    val animOpenSpatialStiffness = preference(
+        key = floatPreferencesKey("anim_open_stiffness"),
+        defaultValue = defaultAnimSnapshot.openSpatialStiffness,
+    )
+
+    val animOpenSpatialDamping = preference(
+        key = floatPreferencesKey("anim_open_damping"),
+        defaultValue = defaultAnimSnapshot.openSpatialDamping,
+    )
+
+    val animOpenEffectsSpeed = preference(
+        key = floatPreferencesKey("anim_open_effects_speed"),
+        defaultValue = defaultAnimSnapshot.openEffectsSpeed,
+    )
+
+    val animOpenScaleFactor = preference(
+        key = floatPreferencesKey("anim_open_scale_factor"),
+        defaultValue = defaultAnimSnapshot.openScaleFactor,
+    )
+
+    val animOpenWorkspaceZoom = preference(
+        key = floatPreferencesKey("anim_open_workspace_zoom"),
+        defaultValue = defaultAnimSnapshot.openWorkspaceZoom,
+    )
+
+    val animOpenWorkspaceDim = preference(
+        key = floatPreferencesKey("anim_open_workspace_dim"),
+        defaultValue = defaultAnimSnapshot.openWorkspaceDim,
+    )
+
+    val animOpenBezierDurationMs = preference(
+        key = intPreferencesKey("anim_open_bezier_duration"),
+        defaultValue = defaultAnimSnapshot.openBezierDurationMs,
+    )
+
+    val animOpenBezierX1 = preference(
+        key = floatPreferencesKey("anim_open_bezier_x1"),
+        defaultValue = defaultAnimSnapshot.openBezierX1,
+    )
+
+    val animOpenBezierY1 = preference(
+        key = floatPreferencesKey("anim_open_bezier_y1"),
+        defaultValue = defaultAnimSnapshot.openBezierY1,
+    )
+
+    val animOpenBezierX2 = preference(
+        key = floatPreferencesKey("anim_open_bezier_x2"),
+        defaultValue = defaultAnimSnapshot.openBezierX2,
+    )
+
+    val animOpenBezierY2 = preference(
+        key = floatPreferencesKey("anim_open_bezier_y2"),
+        defaultValue = defaultAnimSnapshot.openBezierY2,
+    )
+
+    val animClosePhysicsMode = preference(
+        key = intPreferencesKey("anim_close_mode"),
+        defaultValue = defaultAnimSnapshot.closePhysicsMode,
+    )
+
+    val animCloseSpatialStiffness = preference(
+        key = floatPreferencesKey("anim_close_stiffness"),
+        defaultValue = defaultAnimSnapshot.closeSpatialStiffness,
+    )
+
+    val animCloseSpatialDamping = preference(
+        key = floatPreferencesKey("anim_close_damping"),
+        defaultValue = defaultAnimSnapshot.closeSpatialDamping,
+    )
+
+    val animCloseEffectsSpeed = preference(
+        key = floatPreferencesKey("anim_close_effects_speed"),
+        defaultValue = defaultAnimSnapshot.closeEffectsSpeed,
+    )
+
+    val animCloseScaleFactor = preference(
+        key = floatPreferencesKey("anim_close_scale_factor"),
+        defaultValue = defaultAnimSnapshot.closeScaleFactor,
+    )
+
+    val animCloseWorkspaceZoom = preference(
+        key = floatPreferencesKey("anim_close_workspace_zoom"),
+        defaultValue = defaultAnimSnapshot.closeWorkspaceZoom,
+    )
+
+    val animCloseWorkspaceDim = preference(
+        key = floatPreferencesKey("anim_close_workspace_dim"),
+        defaultValue = defaultAnimSnapshot.closeWorkspaceDim,
+    )
+
+    val animCloseBezierDurationMs = preference(
+        key = intPreferencesKey("anim_close_bezier_duration"),
+        defaultValue = defaultAnimSnapshot.closeBezierDurationMs,
+    )
+
+    val animCloseBezierX1 = preference(
+        key = floatPreferencesKey("anim_close_bezier_x1"),
+        defaultValue = defaultAnimSnapshot.closeBezierX1,
+    )
+
+    val animCloseBezierY1 = preference(
+        key = floatPreferencesKey("anim_close_bezier_y1"),
+        defaultValue = defaultAnimSnapshot.closeBezierY1,
+    )
+
+    val animCloseBezierX2 = preference(
+        key = floatPreferencesKey("anim_close_bezier_x2"),
+        defaultValue = defaultAnimSnapshot.closeBezierX2,
+    )
+
+    val animCloseBezierY2 = preference(
+        key = floatPreferencesKey("anim_close_bezier_y2"),
+        defaultValue = defaultAnimSnapshot.closeBezierY2,
+    )
+
+    fun readAnimationSnapshot(prefs: Preferences = getCachedPreferences()): PixelAnimationSnapshot = PixelAnimationSnapshot(
+        presetKey = prefs[animPresetKey.key] ?: defaultAnimSnapshot.presetKey,
+        showAppLogoOnOpen = prefs[showAppLogoOnOpen.key] ?: defaultAnimSnapshot.showAppLogoOnOpen,
+        iconPressBounceEnabled = prefs[animIconPressBounce.key]
+            ?: defaultAnimSnapshot.iconPressBounceEnabled,
+        workspaceZoomDimEnabled = prefs[animWorkspaceZoomDim.key]
+            ?: defaultAnimSnapshot.workspaceZoomDimEnabled,
+        folderSpringMorphEnabled = prefs[animFolderSpringMorph.key]
+            ?: defaultAnimSnapshot.folderSpringMorphEnabled,
+        allAppsSpringSettleEnabled = prefs[animAllAppsSpringSettle.key]
+            ?: defaultAnimSnapshot.allAppsSpringSettleEnabled,
+        closingGhostCardEnabled = prefs[animClosingGhostCard.key]
+            ?: defaultAnimSnapshot.closingGhostCardEnabled,
+        openPhysicsMode = prefs[animOpenPhysicsMode.key] ?: defaultAnimSnapshot.openPhysicsMode,
+        openSpatialStiffness = prefs[animOpenSpatialStiffness.key]
+            ?: defaultAnimSnapshot.openSpatialStiffness,
+        openSpatialDamping = prefs[animOpenSpatialDamping.key]
+            ?: defaultAnimSnapshot.openSpatialDamping,
+        openEffectsSpeed = prefs[animOpenEffectsSpeed.key]
+            ?: defaultAnimSnapshot.openEffectsSpeed,
+        openScaleFactor = prefs[animOpenScaleFactor.key]
+            ?: defaultAnimSnapshot.openScaleFactor,
+        openWorkspaceZoom = prefs[animOpenWorkspaceZoom.key]
+            ?: defaultAnimSnapshot.openWorkspaceZoom,
+        openWorkspaceDim = prefs[animOpenWorkspaceDim.key]
+            ?: defaultAnimSnapshot.openWorkspaceDim,
+        openBezierDurationMs = prefs[animOpenBezierDurationMs.key]
+            ?: defaultAnimSnapshot.openBezierDurationMs,
+        openBezierX1 = prefs[animOpenBezierX1.key] ?: defaultAnimSnapshot.openBezierX1,
+        openBezierY1 = prefs[animOpenBezierY1.key] ?: defaultAnimSnapshot.openBezierY1,
+        openBezierX2 = prefs[animOpenBezierX2.key] ?: defaultAnimSnapshot.openBezierX2,
+        openBezierY2 = prefs[animOpenBezierY2.key] ?: defaultAnimSnapshot.openBezierY2,
+        closePhysicsMode = prefs[animClosePhysicsMode.key] ?: defaultAnimSnapshot.closePhysicsMode,
+        closeSpatialStiffness = prefs[animCloseSpatialStiffness.key]
+            ?: defaultAnimSnapshot.closeSpatialStiffness,
+        closeSpatialDamping = prefs[animCloseSpatialDamping.key]
+            ?: defaultAnimSnapshot.closeSpatialDamping,
+        closeEffectsSpeed = prefs[animCloseEffectsSpeed.key]
+            ?: defaultAnimSnapshot.closeEffectsSpeed,
+        closeScaleFactor = prefs[animCloseScaleFactor.key]
+            ?: defaultAnimSnapshot.closeScaleFactor,
+        closeWorkspaceZoom = prefs[animCloseWorkspaceZoom.key]
+            ?: defaultAnimSnapshot.closeWorkspaceZoom,
+        closeWorkspaceDim = prefs[animCloseWorkspaceDim.key]
+            ?: defaultAnimSnapshot.closeWorkspaceDim,
+        closeBezierDurationMs = prefs[animCloseBezierDurationMs.key]
+            ?: defaultAnimSnapshot.closeBezierDurationMs,
+        closeBezierX1 = prefs[animCloseBezierX1.key] ?: defaultAnimSnapshot.closeBezierX1,
+        closeBezierY1 = prefs[animCloseBezierY1.key] ?: defaultAnimSnapshot.closeBezierY1,
+        closeBezierX2 = prefs[animCloseBezierX2.key] ?: defaultAnimSnapshot.closeBezierX2,
+        closeBezierY2 = prefs[animCloseBezierY2.key] ?: defaultAnimSnapshot.closeBezierY2,
+    )
+
+    fun applyAnimationSnapshotAsync(snapshot: PixelAnimationSnapshot) {
+        PixelAnimationConfigHolder.updateSnapshot(snapshot)
+        scope.launch {
+            applyAnimationSnapshot(snapshot)
+        }
+    }
+
+    suspend fun applyAnimationSnapshot(snapshot: PixelAnimationSnapshot) {
+        PixelAnimationConfigHolder.updateSnapshot(snapshot)
+        preferencesDataStore.edit { prefs ->
+            prefs[animPresetKey.key] = snapshot.presetKey
+            prefs[showAppLogoOnOpen.key] = snapshot.showAppLogoOnOpen
+            prefs[animIconPressBounce.key] = snapshot.iconPressBounceEnabled
+            prefs[animWorkspaceZoomDim.key] = snapshot.workspaceZoomDimEnabled
+            prefs[animFolderSpringMorph.key] = snapshot.folderSpringMorphEnabled
+            prefs[animAllAppsSpringSettle.key] = snapshot.allAppsSpringSettleEnabled
+            prefs[animClosingGhostCard.key] = snapshot.closingGhostCardEnabled
+            prefs[animOpenPhysicsMode.key] = snapshot.openPhysicsMode
+            prefs[animOpenSpatialStiffness.key] = snapshot.openSpatialStiffness
+            prefs[animOpenSpatialDamping.key] = snapshot.openSpatialDamping
+            prefs[animOpenEffectsSpeed.key] = snapshot.openEffectsSpeed
+            prefs[animOpenScaleFactor.key] = snapshot.openScaleFactor
+            prefs[animOpenWorkspaceZoom.key] = snapshot.openWorkspaceZoom
+            prefs[animOpenWorkspaceDim.key] = snapshot.openWorkspaceDim
+            prefs[animOpenBezierDurationMs.key] = snapshot.openBezierDurationMs
+            prefs[animOpenBezierX1.key] = snapshot.openBezierX1
+            prefs[animOpenBezierY1.key] = snapshot.openBezierY1
+            prefs[animOpenBezierX2.key] = snapshot.openBezierX2
+            prefs[animOpenBezierY2.key] = snapshot.openBezierY2
+            prefs[animClosePhysicsMode.key] = snapshot.closePhysicsMode
+            prefs[animCloseSpatialStiffness.key] = snapshot.closeSpatialStiffness
+            prefs[animCloseSpatialDamping.key] = snapshot.closeSpatialDamping
+            prefs[animCloseEffectsSpeed.key] = snapshot.closeEffectsSpeed
+            prefs[animCloseScaleFactor.key] = snapshot.closeScaleFactor
+            prefs[animCloseWorkspaceZoom.key] = snapshot.closeWorkspaceZoom
+            prefs[animCloseWorkspaceDim.key] = snapshot.closeWorkspaceDim
+            prefs[animCloseBezierDurationMs.key] = snapshot.closeBezierDurationMs
+            prefs[animCloseBezierX1.key] = snapshot.closeBezierX1
+            prefs[animCloseBezierY1.key] = snapshot.closeBezierY1
+            prefs[animCloseBezierX2.key] = snapshot.closeBezierX2
+            prefs[animCloseBezierY2.key] = snapshot.closeBezierY2
+        }
+    }
+
+    fun applyAnimationPresetAsync(preset: AnimationPreset) {
+        applyAnimationSnapshotAsync(preset.toSnapshot())
+    }
+
+    fun resetAnimationPreferencesAsync() {
+        applyAnimationPresetAsync(AnimationPreset.PIXEL_EXPRESSIVE)
+    }
+
     private inline fun <reified T> serializablePreference(
         key: Preferences.Key<String>,
         defaultValue: T,
@@ -909,8 +1175,12 @@ class PreferenceManager2 @Inject constructor(
     )
 
     init {
+        PixelAnimationConfigHolder.updateSnapshot(readAnimationSnapshot(cachedPreferences))
         preferencesDataStore.data
-            .onEach { cachedPreferences = it }
+            .onEach { prefs ->
+                cachedPreferences = prefs
+                PixelAnimationConfigHolder.updateSnapshot(readAnimationSnapshot(prefs))
+            }
             .launchIn(scope)
 
         initializeIconShape(iconShape.firstCached(this))

@@ -2190,10 +2190,13 @@ public class Launcher extends StatefulActivity<LauncherState>
             // 3MB of memory for caching which isn't necessary.
             SQLiteDatabase.releaseMemory();
             getViewCache().clear();
+            com.android.launcher3.icons.LauncherIcons.clearPool(this);
             if (mAppsView != null && !isInState(LauncherState.ALL_APPS)) {
                 mAppsView.getAppsStore().getRecyclerViewPool().clear();
+                mAppsView.trimMemoryOnHidden();
             }
         }
+        app.lawnchair.util.LaunchMetadataCache.trimMemory(level);
         LauncherAppState.INSTANCE.get(this).getIconCache().trimMemory(level);
     }
 

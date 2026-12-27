@@ -55,6 +55,7 @@ import com.android.launcher3.views.BaseDragLayer;
 
 import java.util.List;
 
+import app.lawnchair.anim.PixelFolderMotionHelper;
 import app.lawnchair.gestures.folder.CoverOpenAnimationParams;
 import app.lawnchair.gestures.folder.FolderCoverMode;
 import app.lawnchair.util.LawnchairUtilsKt;
@@ -365,6 +366,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 // Background can have a scaled radius in drag and drop mode, so we need to add the
                 // difference to keep the preview items centered.
                 (int) (previewItemOffsetX / scaleRelativeToDragLayer) + radiusDiff, radiusDiff);
+        PixelFolderMotionHelper.enhanceFolderAnimatorSet(
+                mFolder,
+                a,
+                mIsOpening,
+                mDuration,
+                LawnchairUtilsKt.getFolderAnimDurationDelta(mContext));
         return a;
     }
 

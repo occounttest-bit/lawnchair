@@ -399,6 +399,8 @@ public class AllAppsTransitionController
             }
         });
         anim.setInterpolator(verticalProgressInterpolator);
+        app.lawnchair.anim.PixelAllAppsMotionHelper.configureStateAnimator(
+                this, anim, toState, config);
         builder.add(anim);
 
         setAlphas(toState, config, builder);
@@ -435,7 +437,16 @@ public class AllAppsTransitionController
         int visibleElements = state.getVisibleElements(mLauncher);
         boolean hasAllAppsContent = (visibleElements & ALL_APPS_CONTENT) != 0;
 
-        Interpolator allAppsFade = config.getInterpolator(ANIM_ALL_APPS_FADE, LINEAR);
+        Interpolator defaultEffectsInterp =
+                (!config.isUserControlled()
+                        && app.lawnchair.anim.PixelAllAppsMotionHelper.isSpringSettleEnabled())
+                        ? app.lawnchair.anim.PixelAllAppsMotionHelper.createEffectsInterpolator(
+                                hasAllAppsContent)
+                        : LINEAR;
+        Interpolator allAppsFade =
+                config.hasAnimationFlag(StateAnimationConfig.USER_CONTROLLED)
+                        ? config.getInterpolator(ANIM_ALL_APPS_FADE, LINEAR)
+                        : defaultEffectsInterp;
         setter.setFloat(getAppsViewProgressAlpha(), MultiPropertyFactory.MULTI_PROPERTY_VALUE,
                 hasAllAppsContent ? 1 : 0, allAppsFade);
         setter.setFloat(getAppsViewPullbackAlpha(), MultiPropertyFactory.MULTI_PROPERTY_VALUE,

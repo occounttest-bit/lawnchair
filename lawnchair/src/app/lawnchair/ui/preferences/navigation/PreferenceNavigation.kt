@@ -25,6 +25,7 @@ import app.lawnchair.ui.preferences.components.colorpreference.ColorPreferenceMo
 import app.lawnchair.ui.preferences.components.colorpreference.ColorSelection
 import app.lawnchair.ui.preferences.components.search.SearchProviderId
 import app.lawnchair.ui.preferences.components.search.SearchProviderPreferenceScreen
+import app.lawnchair.ui.preferences.destinations.AnimationLabPreferences
 import app.lawnchair.ui.preferences.destinations.AppDrawerFoldersPreference
 import app.lawnchair.ui.preferences.destinations.AppDrawerPreferences
 import app.lawnchair.ui.preferences.destinations.BackupAndRestorePreference
@@ -194,6 +195,10 @@ fun PreferenceNavigation(
         composable<Folders>(
             deepLinks = getDeepLink(Folders),
         ) { FolderPreferences() }
+
+        composable<AnimationLab>(
+            deepLinks = getDeepLink(AnimationLab),
+        ) { AnimationLabPreferences() }
 
         composable<GlassBlur>(
             deepLinks = getDeepLink(GlassBlur),

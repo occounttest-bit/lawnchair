@@ -115,6 +115,10 @@ public class WorkspaceStateTransitionAnimation {
         ScaleAndTranslation hotseatScaleAndTranslation = state.getHotseatScaleAndTranslation(
                 mLauncher);
         mNewScale = scaleAndTranslation.scale;
+        if ((state == LauncherState.ALL_APPS || mLauncher.isInState(LauncherState.ALL_APPS))
+                && !app.lawnchair.anim.PixelAllAppsMotionHelper.shouldApplyWorkspaceDepth()) {
+            mNewScale = 1f;
+        }
         PageAlphaProvider pageAlphaProvider = state.getWorkspacePageAlphaProvider(mLauncher);
         final int childCount = mWorkspace.getChildCount();
         for (int i = 0; i < childCount; i++) {
@@ -139,6 +143,10 @@ public class WorkspaceStateTransitionAnimation {
 
         mWorkspace.setPivotToScaleWithSelf(hotseat);
         float hotseatScale = hotseatScaleAndTranslation.scale;
+        if ((state == LauncherState.ALL_APPS || mLauncher.isInState(LauncherState.ALL_APPS))
+                && !app.lawnchair.anim.PixelAllAppsMotionHelper.shouldApplyWorkspaceDepth()) {
+            hotseatScale = 1f;
+        }
         if (shouldSpring) {
             PendingAnimation pa = (PendingAnimation) propertySetter;
             pa.add(getSpringScaleAnimator(mLauncher, hotseat, hotseatScale,

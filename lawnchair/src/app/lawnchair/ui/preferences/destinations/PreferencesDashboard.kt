@@ -72,6 +72,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.preferences.components.layout.ProvideDescriptionTextStyle
 import app.lawnchair.ui.preferences.data.liveinfo.SyncLiveInformation
 import app.lawnchair.ui.preferences.navigation.About
+import app.lawnchair.ui.preferences.navigation.AnimationLab
 import app.lawnchair.ui.preferences.navigation.AppDrawer
 import app.lawnchair.ui.preferences.navigation.BackupAndRestore
 import app.lawnchair.ui.preferences.navigation.DebugMenu
@@ -191,6 +192,14 @@ fun PreferencesDashboard(
                 iconResource = R.drawable.ic_folder,
                 onNavigate = { onNavigate(Folders) },
                 isSelected = currentRoute is Folders,
+            )
+
+            PreferenceCategory(
+                label = stringResource(R.string.animation_lab_label),
+                description = stringResource(R.string.animation_lab_description),
+                iconResource = R.drawable.ic_animation_lab,
+                onNavigate = { onNavigate(AnimationLab) },
+                isSelected = currentRoute is AnimationLab,
             )
 
             PreferenceCategory(

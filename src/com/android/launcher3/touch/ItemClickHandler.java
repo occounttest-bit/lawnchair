@@ -443,12 +443,15 @@ public class ItemClickHandler {
             }
             if ((si.options & WorkspaceItemInfo.FLAG_START_FOR_RESULT) != 0) {
                 launcher.startActivityForResult(item.getIntent(), 0);
-                InstanceId instanceId = new InstanceIdSequence().newInstanceId();
-                launcher.logAppLaunch(launcher.getStatsLogManager(), item, instanceId);
+                MAIN_EXECUTOR.getHandler().post(() -> {
+                    InstanceId instanceId = new InstanceIdSequence().newInstanceId();
+                    launcher.logAppLaunch(launcher.getStatsLogManager(), item, instanceId);
+                });
                 return;
             }
         }
-        if (v != null && launcher.supportsAdaptiveIconAnimation(v)
+        if (v != null && app.lawnchair.LawnchairApp.isRecentsEnabled()
+                && launcher.supportsAdaptiveIconAnimation(v)
                 && !item.shouldUseBackgroundAnimation()) {
             // Preload the icon to reduce latency b/w swapping the floating view with the original.
             FloatingIconView.fetchIcon(launcher, v, item, true /* isOpening */);

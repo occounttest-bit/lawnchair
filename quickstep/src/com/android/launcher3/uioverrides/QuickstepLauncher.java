@@ -440,17 +440,19 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     @Override
     public RunnableList startActivitySafely(View v, Intent intent, ItemInfo item) {
         // LC-Note: There are Lawnchair Prediction changes here.
-        
-        PredictionRowView<?> predictionRowView = getPredictionRowView();
+        PredictionRowView<?> predictionRowView =
+                (isInState(ALL_APPS) && getAppsView() != null) ? getPredictionRowView() : null;
         // Pause the prediction row updates until the transition (if it exists) ends.
         if (predictionRowView != null) {
             predictionRowView.setPredictionUiUpdatePaused(true);
         }
         RunnableList result = super.startActivitySafely(v, intent, item);
-        if (result == null) {
-            reapplyPredictionUi();
-        } else {
-            result.add(this::reapplyPredictionUi);
+        if (predictionRowView != null || mHotseatPredictions != null) {
+            if (result == null) {
+                reapplyPredictionUi();
+            } else {
+                result.add(this::reapplyPredictionUi);
+            }
         }
         return result;
     }

@@ -1906,4 +1906,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return mType == MAIN;
         }
     }
+
+    /**
+     * Releases recycled All Apps view holders and offscreen item caches when the launcher is hidden
+     * so foreground apps retain maximum free memory on low-RAM devices.
+     */
+    public void trimMemoryOnHidden() {
+        for (AdapterHolder holder : mAH) {
+            if (holder != null && holder.mRecyclerView != null) {
+                holder.mRecyclerView.getRecycledViewPool().clear();
+            }
+        }
+    }
 }
